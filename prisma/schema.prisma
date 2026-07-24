@@ -1,0 +1,101 @@
+// Prisma Schema for Financial Intelligence Agent (FIA)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String        @id @default(uuid())
+  name                String
+  email               String        @unique
+  password_hash       String
+  currency_preference String        @default("USD")
+  theme_preference    String        @default("dark")
+  created_at          DateTime      @default(now())
+
+  statements          Statement[]
+  transactions        Transaction[]
+  simulations         Simulation[]
+  ai_insights         AiInsight[]
+
+  @@map("users")
+}
+
+model Statement {
+  id                 String        @id @default(uuid())
+  user_id            String
+  filename           String
+  file_type          String        // 'pdf', 'csv', 'xlsx'
+  upload_date        DateTime      @default(now())
+  status             String        @default("processing") // 'processing', 'parsed', 'failed'
+  total_transactions Int           @default(0)
+
+  user               User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  transactions       Transaction[]
+
+  @@map("statements")
+}
+
+model Transaction {
+  id                 String     @id @default(uuid())
+  user_id            String
+  statement_id       String?
+  date               DateTime
+  description        String
+  amount             Float
+  type               String     // 'credit', 'debit'
+  category           String     @default("Uncategorized")
+  is_auto_categorized Boolean    @default(true)
+  is_flagged         Boolean    @default(false)
+  flag_reason        String?
+  created_at         DateTime   @default(now())
+
+  user               User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  statement          Statement? @relation(fields: [statement_id], references: [id], onDelete: SetNull)
+
+  @@map("transactions")
+}
+
+model Category {
+  id               String   @id @default(uuid())
+  name             String   @unique
+  keyword_patterns Json     // Stored as JSON array of keywords, e.g. ["zomato", "swiggy"]
+  color_code       String   @default("#6C757D")
+
+  @@map("categories")
+}
+
+model Simulation {
+  id                 String   @id @default(uuid())
+  user_id            String
+  name               String
+  monthly_income     Float
+  monthly_expense    Float
+  investment_percent Float
+  interest_rate      Float
+  years              Int
+  projected_result   Json     // JSON structure containing annual projections for Best, Expected, Worst cases
+  created_at         DateTime @default(now())
+
+  user               User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("simulations")
+}
+
+model AiInsight {
+  id           String   @id @default(uuid())
+  user_id      String
+  insight_text String
+  insight_type String   // 'tip', 'alert', 'summary'
+  related_data Json?
+  created_at   DateTime @default(now())
+
+  user         User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("ai_insights")
+}
